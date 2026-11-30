@@ -9,9 +9,10 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 TAG=experimental-wine-bleeding-edge-11.0-428201-20260904-pdf1645-w0509a0-dd7ac25-v35bdee
 REVISION=0509a0b64a4852741364c95bcdc67ae8f74ef11d
-SRC=$HERE/wine-src/valve-wine
-BUILD=$HERE/wine-src/build
-OUT=$HERE/wine-src/out
+WINE_DIR=$(realpath -m -- "${LINE_WINE_WORKSPACE:-$HERE/wine-src}")
+SRC=$WINE_DIR/valve-wine
+BUILD=$WINE_DIR/build
+OUT=$WINE_DIR/out
 JOBS=${JOBS:-$(nproc)}
 
 if [ ! -e "$SRC/.git" ]; then

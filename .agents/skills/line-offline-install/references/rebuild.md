@@ -1,6 +1,6 @@
 # เตรียมและสร้างตัวติดตั้ง LINE จากต้นทาง
 
-คำสั่งในหน้านี้รันจากรากโปรเจกต์ ใช้เครื่อง Linux x86_64 ที่มี Python 3.11 ขึ้นไป, Bash, GNU tar, gzip, xz และ `zstd` สำหรับแตก archive เตรียม Git, autoconf, flex, bison, Perl, make, GCC, Clang, lld-link และ binutils สำหรับบิลด์ Wine ส่วนไดรเวอร์ X11 ใช้ development headers ของ Xlib, Xext, Xfixes, Xrender, Xrandr, XInput, Xinerama, Xcursor, Xcomposite, Xxf86vm, OpenGL และ EGL เลือกเครื่องมือที่สร้างไดรเวอร์สำหรับ glibc 2.41 ของ Debian 13 ได้ ตอนติดตั้งใช้ `sh` กับ `.run` ที่สร้างได้
+คำสั่งในหน้านี้รันจากรากโปรเจกต์ ใช้เครื่อง Linux x86_64 ที่มี Python 3.11 ขึ้นไป, Bash, GNU tar, gzip, xz และ `zstd` สำหรับแตก archive เตรียม Git, autoconf, flex, bison, Perl, make, GCC, Clang, lld-link, llvm-dlltool และ binutils สำหรับบิลด์ Wine ส่วนไดรเวอร์ X11 ใช้ development headers ของ FreeType, Xlib, Xext, Xfixes, Xrender, Xrandr, XInput, Xinerama, Xcursor, Xcomposite, Xxf86vm, OpenGL และ EGL เลือกเครื่องมือที่สร้างไดรเวอร์สำหรับ glibc 2.41 ของ Debian 13 ได้ ตอนติดตั้งใช้ `sh` กับ `.run` ที่สร้างได้
 
 ## 1. รวบรวมไฟล์ต้นทาง
 
@@ -18,9 +18,23 @@
 | Debian 13.8 Slim `linux/amd64` | คืนไฟล์ใน `debian/base-image/` ไปที่ `offline/phase1/` สำหรับทดสอบใน Docker |
 | แพ็กเกจทดสอบ | คืน `debian/gui-test-debs/` ไปที่ `offline/phase2/gui-test-debs/` และ `debian/emoji-test-debs/` ไปที่ `offline/phase4/emoji-test-debs/` |
 
+แทนการคืนแพ็กเกจ runtime และ media-parser จาก archive สามารถรัน
+`python3 offline/phase2/prepare-packages.py offline/phase2` เพื่อดาวน์โหลดจาก
+Debian Snapshot โดยใช้เครือข่าย สคริปต์ตรวจ SHA-256 ทั้งไฟล์ที่ดาวน์โหลดและ
+ไฟล์เดิมใน cache รวม `libxrandr2`; SHA-1 ในรายการต้นทางใช้ระบุ URL เท่านั้น
+แพ็กเกจทดสอบยังต้องเตรียมแยกตามตาราง
+
 Debian base ใช้ manifest `sha256:ab3b3c8c5159eebfca4376430132d53c4d425f869c765ecbe47177a030da575d` หากต้องดึง image ใหม่ให้ใช้ digest นี้สำหรับ `linux/amd64` ตั้งชื่อ `line-offline-test:debian-13-slim-amd64` แล้วใช้ `docker save` เก็บไปใช้แบบออฟไลน์ ตรวจเวอร์ชัน `libc6:amd64` กับ `libc6:i386` ให้ตรงกับชุด `.deb` ที่ตรึงไว้ [แผนแพ็กเกจ Debian](../../../../offline/phase2/combined-runtime-package-plan.txt) · [ผลตรวจ image](../../../../offline/phase1/debian-base-validation.log)
 
 ฟอนต์ที่ใช้คือ Noto Sans Thai 2.002 Regular/Bold, Noto Sans CJK Regular 2.004 และ `seguiemj.ttf` จาก Windows ของผู้ใช้ ชุด Noto ทั้งสองชุดมีใบอนุญาต `OFL.txt` ตรวจ SHA-256 ในแต่ละโฟลเดอร์ด้วย `sha256sum -c SHA256SUMS` สคริปต์ลงทะเบียนฟอนต์และตั้งให้ Wine ใช้ Noto Sans CJK JP แทน `MS UI Gothic` เมื่อ Qt ขอใช้ฟอนต์สำรองสำหรับอักษรญี่ปุ่นและอักษรแบบเต็มความกว้าง การวาดอีโมจิสีใช้ `fontengine=native` กับ `PrimeColorGlyphRun=1` [ฟอนต์ Noto Sans Thai ต้นทาง](https://github.com/notofonts/thai/releases/tag/NotoSansThai-v2.002) · [ขั้นลง LINE และฟอนต์](../../../../offline/phase3/install-line.sh)
+
+ยังไม่พบลิงก์ดาวน์โหลดไฟล์ Segoe UI Emoji รุ่นเดิมโดยตรงจาก Microsoft
+ตัวสร้าง payload รองรับทั้งฟอนต์เดิมและฟอนต์จาก ISO ที่ระบุใน inventory
+ใช้ `--emoji-font /path/to/windows-inputs/windows/seguiemj.ttf` เพื่อระบุไฟล์
+ที่สกัดจาก ISO ด้วยตัวช่วยในหัวข้อกู้วัตถุดิบ หากไม่ระบุพาธและไม่มีไฟล์ใน
+`offline/phase4/emoji-fonts/seguiemj.ttf` สคริปต์จะขอให้ระบุพาธหรือวางไฟล์
+ข้าง `offline/phase3/build-payload.py` แล้วกด Enter ทั้งสองรุ่นต้องตรง checksum
+ที่ตรึงไว้ ใช้ไฟล์ที่มีสิทธิ์ใช้และแจกจ่าย [ข้อมูลและสิทธิ์ของ Microsoft](https://learn.microsoft.com/en-us/typography/font-list/segoe-ui-emoji)
 
 ## 2. แพตช์และบิลด์ Wine ในรอบสร้าง `.run`
 
@@ -46,6 +60,12 @@ bash offline/phase5/build.sh
 ```
 
 ตัว build ตรวจไฟล์โปรแกรม LINE 184 ไฟล์และไฟล์ตัวเล่น 130 ไฟล์จาก SHA-256 ที่ตรึงไว้ และใช้ `installLang=th` ผลลัพธ์ `.run` กับ `.sha256` อยู่ใต้ `offline/phase5/` ให้ทดสอบ `.run` รอบนี้ตามขั้น 4 เครื่องมือคอมไพล์และการแพ็กอาจทำให้ checksum ต่างจากชุดอ้างอิงแม้ใช้ซอร์ส revision เดิม [รายการตรวจไฟล์โปรแกรม](../../../../offline/phase3/payload-files.sha256)
+
+แทน `--installed-line-dir` สามารถใช้ `--download-line-installer` เพื่อดาวน์โหลด
+installer ทางการและสกัดโปรแกรมอัตโนมัติ โดยต้องมี `curl`, `7z` และเครือข่าย
+สคริปต์ตรวจ SHA-256 ของ installer และไฟล์โปรแกรมที่ได้ทุกไฟล์ URL นี้ไม่ตรึงรุ่น
+หากต้นทางเปลี่ยนไฟล์ สคริปต์จะหยุดเมื่อ checksum ไม่ตรง ไม่เปลี่ยนรุ่น LINE เอง
+ตัวเลือกนี้ยังไม่จัดเตรียม Soda, DLL, catalog, ฟอนต์หรือแพ็กเกจ Debian ให้
 
 ### libxrandr2 และการทดสอบหลายจอ
 
@@ -84,6 +104,27 @@ bash offline/phase5/verify.sh offline/phase6
 ## กู้วัตถุดิบเมื่อ archive หาย
 
 ใช้ snapshot `baseline/post-install/LINE-postinstall.tar.zst` ที่ SHA-256 ตรงกับบัญชีเฟส 1 ได้ โดยติดตั้ง `unzstd` แล้วรัน `python3 offline/phase3/build-payload.py` ในขั้น 3 หากมีโฟลเดอร์ `AppData/Local/LINE` จากการลง LINE รุ่นเดียวกันก่อนเข้าบัญชี ให้ส่งพาธนั้นกับ `--installed-line-dir` [บัญชีไฟล์ต้นทาง](../../../../offline/phase1/inventory.json)
+
+ตัวช่วย `python3 offline/phase1/extract-windows.py /path/to/Windows.iso /path/to/new-output`
+ใช้ `7z` สกัดและตรวจ WIM, DLL, catalog, `msdelta.dll` และฟอนต์จาก ISO ที่ตรึงไว้
+ลงไดเรกทอรีใหม่ ส่งไฟล์ `windows/seguiemj.ttf` ที่สกัดได้ให้ตัวสร้าง payload
+ผ่าน `--emoji-font` ได้ ฟอนต์จาก ISO และฟอนต์เดิมผ่านการตรวจสีโดยใช้ความอิ่มสี
+ที่ปรับตามความสว่าง เพื่อไม่ให้สีเข้มถูกนับเป็นสีเทา
+
+ตัวช่วยกู้ DLL และ catalog จาก Windows 7 SP1 และ KB3140245 ใช้ Wine runner และ
+workspace ที่บิลด์แล้ว พร้อม `msdelta.dll` จาก ISO โดยต้องมี `curl`, `7z`,
+`Xvfb`, `xvfb-run`, `xauth`, เครื่องมือคอมไพล์ Wine และ HTTPS ไปยัง Microsoft Catalog:
+
+```bash
+python3 offline/phase2/prepare-legacy-microsoft.py \
+  /path/to/runner/bin/wine /path/to/wine-workspace \
+  /path/to/windows-inputs/windows/msdelta.dll /path/to/new-legacy-inputs
+```
+
+สคริปต์ตรวจ checksum ของแพ็กเกจและไฟล์ที่กู้ได้ ใช้ Wine prefix ชั่วคราวและไม่เขียนทับ
+ปลายทางที่มีอยู่ ไฟล์ผลลัพธ์อยู่ใต้ `ms-dlls/x86/` ภายในปลายทางที่กำหนด
+การกู้จากแพ็กเกจที่มีในเครื่องผ่านการทดสอบแล้ว แต่การดาวน์โหลดใหม่ยังไม่ผ่าน
+บนเครือข่ายทดสอบที่บล็อก Microsoft Catalog ตัวช่วยนี้ยังไม่ประกอบ installer ทั้งชุด
 
 การกู้ชุด Windows จากต้นทางใช้ Windows 11 build 26100.9457 จาก `install.wim` image 1, Windows 7 SP1 (`KB976932`) สำหรับ `gdiplus.dll` x86 และ KB3140245 x86 สำหรับ `winhttp.dll` กับ `webio.dll` ใช้ `scripts/apply_delta.c` คู่กับ `msdelta.dll` เมื่อต้องแตก PA30 delta แล้วตรวจ DLL และ catalog กับบัญชีเฟส 1 [บันทึกการสกัดและตรวจไฟล์](../../../../analysis/NOTES.md)
 

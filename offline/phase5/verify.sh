@@ -12,7 +12,8 @@ results=${1:-"$phase5"}
 (cd "$offline/phase2/gui-test-debs" && sha256sum --quiet -c SHA256SUMS)
 (cd "$offline/phase4/emoji-test-debs" && sha256sum --quiet -c SHA256SUMS)
 installer_sha256=$(cut -d ' ' -f 1 "$phase5/$installer.sha256")
-winex11_sha256=$(awk '$2 == "x86_64-unix/winex11.so" { print $1 }' "$offline/../wine-src/out/SHA256SUMS")
+wine_dir=$(realpath -m -- "${LINE_WINE_WORKSPACE:-$offline/../wine-src}")
+winex11_sha256=$(awk '$2 == "x86_64-unix/winex11.so" { print $1 }' "$wine_dir/out/SHA256SUMS")
 media_manifest_sha256=$(sha256sum < "$offline/phase3/media-player-files.sha256")
 if ! [[ "$winex11_sha256" =~ ^[0-9a-f]{64}$ ]]; then
   echo 'The Wine build manifest is missing the patched winex11.so checksum.' >&2
@@ -319,13 +320,15 @@ for capture in first restart update; do
   read -r window_x window_y window_w window_h < "$scratch/$capture-geometry.txt"
   geometry=$(printf '%sx%s%+d%+d' "$window_w" "$window_h" "$window_x" "$window_y")
   magick "xwd:$scratch/$capture.xwd" -crop "$geometry" +repage -strip "$scratch/$capture.png"
+  # Normalize chroma by brightness so dark colors are not mistaken for gray.
   # The fixed login layout puts the three glyphs in these columns of the email box.
   for offset in 67 82 96; do
-    pixels=$(magick "$scratch/$capture.png" -crop "14x24+$offset+137" +repage \
-      -fx '(max(r,max(g,b)) - min(r,min(g,b))) > 0.20 ? 1 : 0' \
-      -format '%[fx:round(mean*w*h)]' info:)
-    test "$pixels" -ge 12
+    pixels=$(bash "$phase5/count-emoji-color.sh" "$scratch/$capture.png" "$offset")
     printf '%s launch, colored pixels at email field offset %s: %s\n' "$capture" "$offset" "$pixels"
+    if [ "$pixels" -lt 12 ]; then
+      printf 'Expected at least 12 colored pixels for this emoji; found %s.\n' "$pixels" >&2
+      exit 1
+    fi
   done
   magick "xwd:$scratch/$capture-text.xwd" -crop "$geometry" +repage -strip "$scratch/$capture-text.png"
   for glyph_index in 1 2 3 4; do

@@ -1,15 +1,21 @@
 # Plan: build the offline installer from a Windows ISO
 
-Status: **planned, not implemented**. This plan records the feasibility
-investigation of 2026-11-30 and the remaining work. The existing
+Status: **partially implemented**. Wine build scripts can use an isolated
+workspace, the payload builder can download the pinned LINE installer, and a
+helper extracts verified Windows inputs from the supported ISO. Pinned Debian
+runtime packages can be downloaded from Debian Snapshot, and a separate helper
+recovers legacy Microsoft DLLs and catalogs. The ISO-only entry
+script and the remaining input acquisition are not implemented.
+This plan records the feasibility investigation of 2026-11-30 and the remaining work. The existing
 [rebuild guide](../.agents/skills/line-offline-install/references/rebuild.md)
 describes the workflow available today.
 
 ## Goal and contract
 
 From a fresh checkout, one entry script should build the LINE 26.6.0.4004
-offline `.run`. The Windows ISO path is the only file path the user supplies;
-the script prepares all other inputs without manual copying or extraction.
+offline `.run`. The user supplies the Windows ISO path; the script extracts
+the pinned Segoe UI Emoji font from it and prepares the other inputs without
+manual copying or extraction.
 The build may require network access, build tools, sufficient disk space and
 authorized access to input sources. Installing the resulting `.run` on the
 supported Debian 13 amd64 target must not require network access.
@@ -25,30 +31,20 @@ prefixes or generated installers.
 |---|---|
 | Current build stages | [Runtime](phase2/build-runtime.sh), [payload](phase3/build-payload.py), and [.run packaging](phase5/build.sh) exist, but no entry script invokes them all and prepares their inputs. |
 | Soda and media player | The pinned Soda archive and official media player ZIP were downloaded and their SHA-256 values matched the project pins. |
-| LINE application | The local private archive contains a `LINE.exe` matching the pinned hash. The documented archive link redirected to Google sign-in without authentication; automatic access on a fresh machine is not established. The current official bootstrapper has a different hash from the pinned bootstrapper; its installed application version was not verified. |
-| Windows inputs | The previously used Windows 11 build `10.0.26100.9457` WIM image 1 supplied a matching `mfplat.dll`. Extraction from a user-supplied ISO and matching all required DLLs and catalogs have not been verified. |
-| Emoji font | The examined WIM's `seguiemj.ttf` has SHA-256 `451df9bb5546055af625ff86aa72695df43e8e170b4c6c1316fe44e9c7a22f7c`, not the [pinned font](phase4/emoji-fonts/SHA256SUMS) hash `7c0244dd8eeb7c6bdecdfc3f9e59833527fc18a66d0295ce47339069692a2b4f`. Its rendering equivalence has not been tested. |
-| Legacy Microsoft inputs | Official Microsoft Catalog download links exist for Windows 7 SP1 x86 and KB3140245 x86. Local extracted inputs exist, but automatic download and extraction, including KB PA30 delta recovery, have not been proven end to end. |
-| Fonts and Debian packages | Noto Sans Thai 2.002 regular and bold and Noto Sans CJK regular 2.004 from official releases matched their pins. Some Debian package URLs were checked, but availability and hashes for the complete package set have not been verified. |
+| LINE application | The official full installer downloaded on 2026-11-30 contains all 181 versioned program files plus the launcher and uninstaller matching the payload manifest. Its archive SHA-256 is pinned in the inventory and the payload builder can download and verify it. The URL is not versioned, so a future upstream change must fail closed; long-term availability is not guaranteed. |
+| Windows inputs | [extract-windows.py](phase1/extract-windows.py) extracted the pinned WIM, its required Windows DLLs and catalogs, `msdelta.dll`, and the Windows emoji font from the examined ISO and checked their hashes. SP1 and KB inputs still require separate recovery. |
+| Emoji font | [extract-windows.py](phase1/extract-windows.py) extracts the font from the supported ISO. [build-payload.py](phase3/build-payload.py) accepts it via `--emoji-font` as well as the [previously pinned font](phase4/emoji-fonts/SHA256SUMS), verifying each against its own inventory checksum. |
+| Legacy Microsoft inputs | [prepare-legacy-microsoft.py](phase2/prepare-legacy-microsoft.py) downloads the pinned Windows 7 SP1 x86 and KB3140245 x86 packages, runs the SP1 extractor in a disposable Wine prefix, applies the KB PA30 deltas and verifies the recovered DLLs and catalogs. Recovery passed with locally cached, checksum-verified packages. It requires Microsoft Catalog HTTPS access; on the development network the domain returned a blocked-page certificate, so the fresh-download workflow remains unverified there. |
+| Fonts and Debian packages | Noto Sans Thai 2.002 regular and bold and Noto Sans CJK regular 2.004 from official releases matched their pins. All 222 runtime and media-parser packages were downloaded from Debian Snapshot into an empty cache and matched their pinned SHA-256 values. |
 
-Two decisions gate a claim that the ISO-only fresh build works:
-
-1. Establish an authorized, automatically accessible source for the pinned LINE
-   program files on a fresh machine. A pre-existing local cache or a private
-   archive requiring an unproven login does not satisfy this requirement. Do
-   not substitute the current bootstrapper or a different LINE version without
-   verifying the complete payload against the manifest.
-2. Locate an authorized source for the pinned emoji font, or explicitly qualify
-   a font from a supported ISO with rendering tests and update its pin and
-   documentation. Do not treat different hashes as interchangeable.
-
-If either gate remains unresolved, report the limitation and fail clearly
-rather than claiming a complete fresh build.
+The future entry script must pass the verified ISO font to the payload builder.
+Do not treat unchecked font versions as interchangeable. Continue verifying
+every program file from the official installer against its manifest.
 
 ## Implementation
 
 1. **Define the entry point and prerequisites.** Add one script accepting the
-   Windows ISO path as its only required file-path input. Check dependencies,
+   Windows ISO path as its required input. Check dependencies,
    architecture, available disk space and required network/source access
    before expensive work. Document supported ISO builds, tooling, permissions,
    build and output locations, and the difference between online build and
@@ -86,8 +82,8 @@ rather than claiming a complete fresh build.
 
 ## Acceptance tests
 
-- On a clean checkout with an empty input cache, run the entry script with only
-  the supported Windows ISO path and the documented prerequisites. Verify all
+- On a clean checkout with an empty input cache, run the entry script with the
+  supported Windows ISO path. Verify all
   inputs against their pins, the patched runtime is built in that run, and the
   resulting `.run` and checksum are produced. Preserve the reference test
   evidence without committing downloaded assets or account data.

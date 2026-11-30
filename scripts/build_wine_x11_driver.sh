@@ -10,7 +10,8 @@ if [ "$#" -ne 2 ]; then
 fi
 
 project=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-source=$project/wine-src/valve-wine
+wine_dir=$(realpath -m -- "${LINE_WINE_WORKSPACE:-$project/wine-src}")
+source=$wine_dir/valve-wine
 base=$(cd -- "$1" && pwd)/lib/wine/x86_64-unix
 mkdir -- "$2"
 cd -- "$2"
@@ -47,5 +48,5 @@ if [ -z "$required_glibc" ] || [ "$(printf '2.41\n%s\n' "$required_glibc" | sort
   exit 1
 fi
 
-install -D -m 755 "$driver" "$project/wine-src/out/x86_64-unix/winex11.so"
+install -D -m 755 "$driver" "$wine_dir/out/x86_64-unix/winex11.so"
 printf 'Built winex11.so for x86_64 Unix (GLIBC_%s).\n' "$required_glibc"

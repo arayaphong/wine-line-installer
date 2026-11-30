@@ -35,6 +35,14 @@ bash offline/phase2/build-runtime.sh /path/to/soda-11.0-10-x86_64.tar.xz
 
 The runtime build verifies the base tarball and checks the Valve Wine revision. `build_wine_dlls.sh` applies the patches and rebuilds `wintrust.dll` and `secur32.dll` for i386 and x86_64 and `dwrite.dll` for x86_64. `build_wine_x11_driver.sh` builds `lib/wine/x86_64-unix/winex11.so` against the pinned Soda `ntdll.so` and `win32u.so`. `build_line_runner.sh` assembles the separate LINE runner and adds required exports to Soda's i386 `ntdll.dll`, `user32.dll`, and `dnsapi.dll`, including the runtime stub from patch `0002`. [Soda tarball checksum](../offline/phase2/soda-11.0-10-x86_64.tar.xz.sha256) · [DLL build script](../scripts/build_wine_dlls.sh) · [X11 driver build script](../scripts/build_wine_x11_driver.sh) · [Runner assembly script](../scripts/build_line_runner.sh)
 
+To keep Wine sources and intermediate build products outside the checkout, set
+`LINE_WINE_WORKSPACE` to a separate directory for the runtime build. Its
+`valve-wine/`, `build/`, and `out/` subdirectories replace the defaults under
+`wine-src/`; the runtime archive is still written under `offline/phase2/`.
+Set the same variable when running `offline/phase5/verify.sh` so it checks the
+driver digest from that workspace's `out/SHA256SUMS`. Without the variable,
+the existing `wine-src/` locations are unchanged.
+
 The build writes `offline/phase2/soda-11.0-10-line.runtime.tar.gz` and its matching SHA-256 for the `.run` build. Retain the source patches, revision pins, and verification results as the record of the work. [Modified library checksums](../wine-src/out/SHA256SUMS) · [Tested runtime checksum](../offline/phase2/soda-11.0-10-line.runtime.tar.gz.sha256)
 
 ## Tested XWayland shadow fix

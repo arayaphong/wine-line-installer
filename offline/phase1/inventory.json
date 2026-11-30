@@ -49,6 +49,13 @@
   },
   "line_payload": {
     "version": "26.6.0.4004",
+    "official_installer": {
+      "url": "https://desktop.line-scdn.net/win/bin/real/installer/LineInst.exe",
+      "size_bytes": 75810368,
+      "sha256": "71bcf629530ad322d0615e4c6e250f9c566adb6b1d032eeee2a95078408435ec",
+      "verified_on": "2026-11-30",
+      "classification": "versioned_program_source"
+    },
     "installed_executable_reference": {
       "path": "~/.var/app/com.usebottles.bottles/data/bottles/bottles/LINE-repro/drive_c/users/arme/AppData/Local/LINE/bin/26.6.0.4004/LINE.exe",
       "size_bytes": 31071680,
@@ -165,6 +172,32 @@
         "Downloads, prior LINE bottles in Trash if present, and the post-install snapshot"
       ],
       "next_candidate": "Build a clean installed-program payload using allowlisted snapshot files if no local standalone installer is verified."
+    }
+  },
+  "windows_image": {
+    "path_in_iso": "sources/install.wim",
+    "image_index": 1,
+    "size_bytes": 7789100846,
+    "sha256": "190907c446524259c87db35c75952cec074f284da9cc41d352e05cb0ca1da41c",
+    "msdelta": {
+      "size_bytes": 595440,
+      "sha256": "a5b38f57fe4b1130c275268709b0671530486cb67124ffa6821882243f840d57"
+    },
+    "emoji_font": {
+      "size_bytes": 12934920,
+      "sha256": "451df9bb5546055af625ff86aa72695df43e8e170b4c6c1316fe44e9c7a22f7c"
+    }
+  },
+  "legacy_microsoft": {
+    "sp1_x86": {
+      "url": "https://catalog.s.download.windowsupdate.com/msdownload/update/software/svpk/2011/02/windows6.1-kb976932-x86_c3516bc5c9e69fee6d9ac4f981f5b95977a8a2fa.exe",
+      "size_bytes": 563934504,
+      "sha256": "e5449839955a22fc4dd596291aff1433b998f9797e1c784232226aba1f8abd97"
+    },
+    "kb3140245_x86": {
+      "url": "https://catalog.s.download.windowsupdate.com/c/msdownload/update/software/updt/2016/04/windows6.1-kb3140245-x86_cdafb409afbe28db07e2254f40047774a0654f18.msu",
+      "size_bytes": 497084,
+      "sha256": "0b08390e2f2b12e4e89af45829c0645081920fb93abe604d6d850a1f0a92be43"
     }
   },
   "runner": {

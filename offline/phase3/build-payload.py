@@ -8,6 +8,7 @@ import json
 from pathlib import Path, PurePosixPath
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 from zipfile import ZipFile
@@ -25,6 +26,44 @@ PROGRAM_EXTRAS = {
 def sha256(path):
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def verify_emoji_font(path, versions):
+    if not path.is_file():
+        raise FileNotFoundError(f"Segoe UI Emoji font not found: {path}")
+    size = path.stat().st_size
+    digest = sha256(path)
+    if not any(size == version["size_bytes"] and digest == version["sha256"] for version in versions):
+        raise ValueError(f"Segoe UI Emoji font does not match a pinned version: {path}")
+    return path
+
+
+def find_emoji_font(name, versions, supplied=None):
+    default = PHASE.parent / "phase4/emoji-fonts" / name
+    beside_script = PHASE / name
+    if supplied is not None:
+        return verify_emoji_font(supplied.expanduser(), versions)
+    if default.exists():
+        return verify_emoji_font(default, versions)
+    if beside_script.exists():
+        return verify_emoji_font(beside_script, versions)
+    if not sys.stdin.isatty():
+        raise FileNotFoundError(
+            f"Missing Segoe UI Emoji font. Supply --emoji-font PATH or place {name} beside {PHASE / 'build-payload.py'}."
+        )
+    while True:
+        try:
+            answer = input(
+                f"Segoe UI Emoji ({name}, a pinned version) is required.\n"
+                f"Enter its path, or place it at {beside_script} and press Enter: "
+            ).strip()
+        except EOFError as error:
+            raise RuntimeError("Segoe UI Emoji font input was cancelled") from error
+        path = Path(answer).expanduser() if answer else beside_script
+        try:
+            return verify_emoji_font(path, versions)
+        except (FileNotFoundError, ValueError) as error:
+            print(error, file=sys.stderr)
 
 
 def extract_program(stage, line):
@@ -76,7 +115,7 @@ def extract_program(stage, line):
     return len(selected)
 
 
-def copy_installed_program(stage, line, installed_dir):
+def copy_installed_program(stage, line, installed_dir, *, installer_layout=False):
     source = installed_dir.resolve(strict=True)
     version = line["version"]
     entries = {}
@@ -107,13 +146,50 @@ def copy_installed_program(stage, line, installed_dir):
         if relative == PurePosixPath("Data/installLang.ini"):
             target.write_bytes(b"installLang=th")
         else:
-            original = (source / relative).resolve(strict=True)
+            source_relative = relative
+            if installer_layout:
+                if relative.name == "LineUnInst.exe":
+                    variant = "versioned.exe" if relative.parts[:2] == ("bin", version) else "root.exe"
+                    source_relative = PurePosixPath(".line-uninstallers", variant)
+                elif relative.parts[:2] == ("bin", version):
+                    source_relative = PurePosixPath(*relative.parts[2:])
+                else:
+                    source_relative = PurePosixPath(relative.name)
+            original = (source / source_relative).resolve(strict=True)
             if not original.is_relative_to(source) or not original.is_file():
                 raise ValueError(f"Program file is outside the selected installation: {relative}")
             shutil.copyfile(original, target)
         if sha256(target) != digest:
             raise ValueError(f"Installed LINE file differs from the pinned version: {relative}")
     return len(entries)
+
+
+def extract_official_installer(stage, line, installer, work):
+    expected = line["official_installer"]
+    if installer.stat().st_size != expected["size_bytes"] or sha256(installer) != expected["sha256"]:
+        raise ValueError("Official LINE installer checksum differs from the phase 1 inventory")
+    if not shutil.which("7z"):
+        raise FileNotFoundError("7z is required to extract the official LINE installer")
+    extracted = work / "official-installer"
+    extracted.mkdir()
+    subprocess.run(
+        ["7z", "x", "-y", "-aos", "-bso0", "-bsp0", f"-o{extracted}", str(installer.resolve())],
+        check=True,
+    )
+    # NSIS stores two different uninstallers under the same name.
+    combined = work / "uninstallers"
+    with combined.open("wb") as output:
+        subprocess.run(["7z", "x", "-so", str(installer.resolve()), "LineUnInst.exe"],
+                       stdout=output, check=True)
+    size = line["post_install_snapshot"]["versioned_bin_references"]["LineUnInst.exe"]["size_bytes"]
+    if combined.stat().st_size != size * 2:
+        raise ValueError("Unexpected LINE uninstaller entries in the official installer")
+    variants = extracted / ".line-uninstallers"
+    variants.mkdir()
+    with combined.open("rb") as source:
+        (variants / "root.exe").write_bytes(source.read(size))
+        (variants / "versioned.exe").write_bytes(source.read(size))
+    return copy_installed_program(stage, line, extracted, installer_layout=True)
 
 
 def extract_media_player(stage, media, media_player_zip):
@@ -152,9 +228,16 @@ def extract_media_player(stage, media, media_player_zip):
     return len(seen)
 
 
-def build(installed_line_dir=None, media_player_zip=None):
+def build(installed_line_dir=None, media_player_zip=None, line_installer=None, download_line_installer=False,
+          emoji_font=None):
+    if sum((installed_line_dir is not None, line_installer is not None, download_line_installer)) > 1:
+        raise ValueError("Select only one LINE program source")
     inventory = json.loads((PHASE.parent / "phase1/inventory.json").read_text())
     line = inventory["line_payload"]
+    emoji = next(entry for entry in inventory["font_candidates"] if entry["role_in_test_set"] == "color-probe")
+    emoji_name = Path(emoji["path"]).name
+    emoji_versions = (emoji, inventory["windows_image"]["emoji_font"])
+    emoji_source = find_emoji_font(emoji_name, emoji_versions, emoji_font)
     archive_name = f"line-{line['version']}.payload.tar.gz"
     dlls = inventory["dll_and_catalogs"]
     support_files = dlls["microsoft_x86"] + dlls["microsoft_x64_on_disk"]
@@ -162,10 +245,19 @@ def build(installed_line_dir=None, media_player_zip=None):
     with tempfile.TemporaryDirectory(prefix=".payload-", dir=PHASE) as temporary:
         work = Path(temporary)
         stage = work / "files"
-        if installed_line_dir is None:
-            program_files = extract_program(stage, line)
-        else:
+        if download_line_installer:
+            line_installer = work / "LineInst.exe"
+            subprocess.run(
+                ["curl", "--fail", "--location", "--silent", "--show-error", "--proto", "=https",
+                 "--proto-redir", "=https", line["official_installer"]["url"], "-o", str(line_installer)],
+                check=True,
+            )
+        if line_installer is not None:
+            program_files = extract_official_installer(stage, line, line_installer, work)
+        elif installed_line_dir is not None:
             program_files = copy_installed_program(stage, line, installed_line_dir)
+        else:
+            program_files = extract_program(stage, line)
         media_files = extract_media_player(stage, line["media_player"], media_player_zip)
         for entry in support_files:
             source = PROJECT / entry["path"]
@@ -186,14 +278,10 @@ def build(installed_line_dir=None, media_player_zip=None):
                 shutil.copyfile(source, thai_target / source.name)
         shutil.copyfile(thai_source / "OFL.txt", thai_target / "OFL.txt")
 
-        emoji = next(entry for entry in inventory["font_candidates"] if entry["role_in_test_set"] == "color-probe")
-        emoji_name = Path(emoji["path"]).name
-        emoji_source = PHASE.parent / "phase4/emoji-fonts" / emoji_name
-        if sha256(emoji_source) != emoji["sha256"]:
-            raise ValueError(f"Emoji font differs from the phase 1 inventory: {emoji_name}")
         emoji_target = stage / "fonts/emoji"
         emoji_target.mkdir(parents=True)
         shutil.copyfile(emoji_source, emoji_target / emoji_name)
+        verify_emoji_font(emoji_target / emoji_name, emoji_versions)
 
         cjk_fonts = [entry for entry in inventory["font_candidates"]
                      if entry["role_in_test_set"] == "fullwidth-fallback"]
@@ -237,13 +325,27 @@ def build(installed_line_dir=None, media_player_zip=None):
 
 if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
-    parser.add_argument(
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument(
         "--installed-line-dir", type=Path,
         help="AppData/Local/LINE directory from a clean installation of the pinned LINE version",
+    )
+    source.add_argument(
+        "--line-installer", type=Path,
+        help="Official LINE installer matching the pinned phase 1 checksum",
+    )
+    source.add_argument(
+        "--download-line-installer", action="store_true",
+        help="Download and verify the pinned official LINE installer",
     )
     parser.add_argument(
         "--media-player-zip", type=Path,
         help="Official ZIP for the pinned LineMediaPlayer version, if stored outside baseline/inputs",
     )
+    parser.add_argument(
+        "--emoji-font", type=Path,
+        help="Path to the licensed Segoe UI Emoji font matching the pinned phase 1 checksum",
+    )
     args = parser.parse_args()
-    build(args.installed_line_dir, args.media_player_zip)
+    build(args.installed_line_dir, args.media_player_zip, args.line_installer, args.download_line_installer,
+          args.emoji_font)

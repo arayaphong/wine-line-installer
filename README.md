@@ -6,8 +6,17 @@ Start with the [installation skill](.agents/skills/line-offline-install/SKILL.md
 
 The `.run` packaging script prepares the pinned `libxrandr2:amd64` package automatically. Without it, a Debian Slim test on GNOME XWayland reproduced a LINE window that could not be dragged on the laptop display. Previously built installers do not include this change; verify a newly built installer on both displays. [Packaging and verification](.agents/skills/line-offline-install/references/rebuild.md#libxrandr2-และการทดสอบหลายจอ)
 
-The complete build is not yet a single automated workflow taking only a Windows ISO path: the current procedure still requires restoring the input archive and supplying the Soda archive and LINE input paths.
+The complete build is not yet a single automated workflow taking only a Windows ISO path: the current procedure still requires additional inputs, including the Soda archive. The payload builder can download and verify the pinned LINE program directly from the official installer.
 The [automation plan](offline/BUILD-AUTOMATION-PLAN.md) records the remaining feasibility gates and implementation steps.
+
+Segoe UI Emoji is a Microsoft font; no official standalone download for the
+original pinned file has been established. The payload builder also accepts
+the font extracted from the supported Windows ISO with
+`--emoji-font /path/to/windows-inputs/windows/seguiemj.ttf`. If it is missing, the builder asks
+for its path or for `seguiemj.ttf` to be placed beside
+`offline/phase3/build-payload.py`. For non-interactive builds, pass
+`--emoji-font /path/to/seguiemj.ttf`. The file must match one of the two pinned checksums;
+use a copy you are authorized to use and redistribute. [Microsoft font information](https://learn.microsoft.com/en-us/typography/font-list/segoe-ui-emoji)
 
 ## Pinned build versions
 

@@ -16,7 +16,7 @@ HERE=$(cd "$(dirname "$0")/.." && pwd)
 RUNNERS=${LINE_RUNNERS_DIR:-$HOME/.var/app/com.usebottles.bottles/data/bottles/runners}
 BASE=$RUNNERS/soda-11.0-10
 NEW=$RUNNERS/soda-11.0-10-line
-OUT=$HERE/wine-src/out
+OUT=$(realpath -m -- "${LINE_WINE_WORKSPACE:-$HERE/wine-src}")/out
 [ -d "$BASE" ] || { echo "base runner missing: $BASE" >&2; exit 1; }
 rebuilt_files=(i386-windows/wintrust.dll x86_64-windows/wintrust.dll
                i386-windows/secur32.dll x86_64-windows/secur32.dll x86_64-windows/dwrite.dll)
