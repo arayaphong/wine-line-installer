@@ -17,6 +17,8 @@ if ! tar -xOzf "$offline/phase3/$app" SHA256SUMS |
   echo 'Rebuild the LINE payload with the pinned media player before packaging the .run.' >&2
   exit 1
 fi
+
+bash "$offline/phase2/prepare-runtime-debs.sh"
 for packages in runtime-debs media-parser-debs; do
   (
     cd "$offline/phase2/$packages"

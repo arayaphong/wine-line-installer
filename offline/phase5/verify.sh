@@ -69,6 +69,9 @@ test ! -e /usr/local/bin/line-offline
 
 /installer.run
 test -z "$(dpkg --audit)"
+test "$(dpkg-query -W -f='${db:Status-Status}' libxrandr2:amd64)" = installed
+perl -MDynaLoader -e 'DynaLoader::dl_load_file("libXrandr.so.2", 0) or die DynaLoader::dl_error()'
+echo 'The installed XRandR library loads before adding display test fixtures.'
 release=$(dirname -- "$(readlink -f /usr/local/bin/line-offline)")
 unix=$release/wine/lib/wine/x86_64-unix
 printf '%s  %s\n' "$WINEX11_SHA256" "$unix/winex11.so" | sha256sum -c -

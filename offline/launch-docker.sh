@@ -15,6 +15,7 @@ if [[ ! -S "$socket" || ! -f "$authority" || ! -r "$authority" ]]; then
   exit 1
 fi
 authority=$(realpath -- "$authority")
+bash "$offline/phase2/prepare-runtime-debs.sh"
 
 # XWayland runs in the host IPC namespace. A container-local SysV allocation
 # limit makes Wine use ordinary X11 drawing across the socket.

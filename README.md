@@ -4,6 +4,10 @@ Build LINE Desktop 26.6.0.4004 by patching Wine from pinned upstream inputs and 
 
 Start with the [installation skill](.agents/skills/line-offline-install/SKILL.md) and its [rebuild guide](.agents/skills/line-offline-install/references/rebuild.md). Every step can be followed in a terminal or by an AI agent that reads Markdown and runs commands. The offline install and launch path uses standalone Wine. The optional file acquisition workflow uses Bottles to reproduce the original LINE installation.
 
+The `.run` packaging script prepares the pinned `libxrandr2:amd64` package automatically. Without it, a Debian Slim test on GNOME XWayland reproduced a LINE window that could not be dragged on the laptop display. Previously built installers do not include this change; verify a newly built installer on both displays. [Packaging and verification](.agents/skills/line-offline-install/references/rebuild.md#libxrandr2-และการทดสอบหลายจอ)
+
+The complete build is not yet a single automated workflow taking only a Windows ISO path: the current procedure still requires restoring the input archive and supplying the Soda archive and LINE input paths.
+
 ## Pinned build versions
 
 ### LINE installers and Wine runner

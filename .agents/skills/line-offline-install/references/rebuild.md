@@ -14,7 +14,7 @@
 | LineMediaPlayer 1.2.0.662 | ใช้ `line/media-player/LineMediaPlayer-1.2.0.662.zip` จาก archive ที่แตกแล้ว ส่งพาธด้วย `--media-player-zip` หรือคัดลอก ZIP ไปไว้ที่ `baseline/inputs/LineMediaPlayer-1.2.0.662.zip` [SHA-256 ของไฟล์ใน ZIP](../../../../offline/phase3/media-player-files.sha256) |
 | DLL และ catalog ของ Microsoft | คืน `microsoft/dlls/x86/` และ `microsoft/dlls/x64-ondisk/` จาก archive ไปที่ `ms-dlls/x86/` และ `ms-dlls/x64-ondisk/` |
 | ฟอนต์ | คืน `fonts/thai-fonts/`, `fonts/emoji-fonts/` และ `fonts/cjk-fonts/` จาก archive ไปที่โฟลเดอร์ชื่อเดียวกันใต้ `offline/phase4/` ชุด CJK มี `NotoSansCJK-Regular.ttc` กับ `OFL.txt` |
-| แพ็กเกจ Debian amd64 และ i386 | คืน `debian/runtime-debs/` และ `debian/media-parser-debs/` จาก archive ไปที่โฟลเดอร์ชื่อเดียวกันใต้ `offline/phase2/` พร้อม `SHA256SUMS` ชุดแรกมี Mesa และ GStreamer ชุดหลังเป็นต้นทางของตัวอ่านสตรีม H.264 และ AAC |
+| แพ็กเกจ Debian amd64 และ i386 | คืนไฟล์ `.deb` จาก `debian/runtime-debs/` และ `debian/media-parser-debs/` ใน archive ไปที่โฟลเดอร์ชื่อเดียวกันใต้ `offline/phase2/` โดยใช้ `SHA256SUMS` จาก checkout ปัจจุบัน ไม่เขียนทับด้วย manifest เก่าจาก archive ชุดแรกมี Mesa และ GStreamer ชุดหลังเป็นต้นทางของตัวอ่านสตรีม H.264 และ AAC |
 | Debian 13.8 Slim `linux/amd64` | คืนไฟล์ใน `debian/base-image/` ไปที่ `offline/phase1/` สำหรับทดสอบใน Docker |
 | แพ็กเกจทดสอบ | คืน `debian/gui-test-debs/` ไปที่ `offline/phase2/gui-test-debs/` และ `debian/emoji-test-debs/` ไปที่ `offline/phase4/emoji-test-debs/` |
 
@@ -46,6 +46,18 @@ bash offline/phase5/build.sh
 ```
 
 ตัว build ตรวจไฟล์โปรแกรม LINE 184 ไฟล์และไฟล์ตัวเล่น 130 ไฟล์จาก SHA-256 ที่ตรึงไว้ และใช้ `installLang=th` ผลลัพธ์ `.run` กับ `.sha256` อยู่ใต้ `offline/phase5/` ให้ทดสอบ `.run` รอบนี้ตามขั้น 4 เครื่องมือคอมไพล์และการแพ็กอาจทำให้ checksum ต่างจากชุดอ้างอิงแม้ใช้ซอร์ส revision เดิม [รายการตรวจไฟล์โปรแกรม](../../../../offline/phase3/payload-files.sha256)
+
+### libxrandr2 และการทดสอบหลายจอ
+
+สคริปต์ `offline/phase5/build.sh` จัดเตรียม `libxrandr2:amd64` เองเมื่อยังไม่มีใน `runtime-debs`: ใช้ไฟล์จาก `gui-test-debs` หากมี หรือดาวน์โหลดจาก Debian เมื่อต่อเครือข่าย แล้วตรวจ SHA-256 ที่ตรึงไว้ก่อนบรรจุ `.run` หากไฟล์ไม่ตรง checksum จะหยุด build การ build แบบออฟไลน์ยังต้องเตรียมไฟล์ไว้ในชุดใดชุดหนึ่งก่อน ส่วนแพ็กเกจและวัตถุดิบอื่นยังต้องคืนจาก archive ตามขั้น 1
+
+ใน Debian เปล่า `offline/phase5/verify.sh` ตรวจว่าติดตั้ง `libxrandr2:amd64` และโหลด `libXrandr.so.2` ได้ **ก่อน** เพิ่ม `gui-test-debs` เพราะ fixture นั้นมีไลบรารีเดียวกันและอาจบดบังปัญหาได้ การตรวจ `ldd` ของ `winex11.so` เพียงอย่างเดียวไม่เพียงพอ เพราะ Wine โหลดไลบรารีนี้แบบไดนามิก
+
+ทดสอบ `.run` ใหม่บน GNOME XWayland ที่ต่อจอในและจอนอกเพิ่มเติม: ลาก LINE จากจอนอกไปจอใน ปล่อย แล้วลากอีกครั้งบนจอใน ตรวจว่าหน้าต่างขยับตามเมาส์ บันทึกผลโดยไม่เก็บข้อมูลบัญชี
+
+หลักฐานจาก Debian 13.8 Slim: เมื่อไม่มีไลบรารี Wine ใช้ backend Xinerama แทน XRandR และตำแหน่งหน้าต่างฝั่ง Wine ค้างหลังลากข้ามไปจอใน ใน container เปรียบเทียบที่เพิ่มเฉพาะ `libxrandr2:amd64` Wine ใช้ XRandR และหน้าต่างบนจอในขยับ 80×60 พิกเซลตามการลาก
+
+วันที่ 2026-11-30 ทดสอบ `.run` ชั่วคราวที่แพ็กจาก Wine runtime และ LINE payload ที่มีอยู่ (ไม่ได้บิลด์ Wine ใหม่) SHA-256 `33d570d8047c20218939106351c2db43f62b1b0bebffe65237607aa46c013eb7` ติดตั้งใน Debian 13.8 Slim แบบออฟไลน์ ตรวจไลบรารีก่อน fixture และผ่าน `offline/phase5/verify.sh` จากนั้นเปิดบน GNOME XWayland ลากจากจอนอกไปจอในแล้วปล่อย การลากครั้งถัดไปขยับหน้าต่างจาก `(738,1592)` ไป `(818,1652)` ตามระยะ 80×60 พิกเซล
 
 ## 4. ทวนผลก่อนส่งไปติดตั้ง
 

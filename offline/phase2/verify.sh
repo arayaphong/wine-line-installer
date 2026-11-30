@@ -14,6 +14,7 @@ fi
 
 (cd "$phase2/../phase1" && sha256sum --quiet -c "$image.sha256")
 (cd "$phase2" && sha256sum --quiet -c "$runner.sha256")
+bash "$phase2/prepare-runtime-debs.sh"
 for bundle in runtime-debs gui-test-debs; do
   (
     cd "$phase2/$bundle"
