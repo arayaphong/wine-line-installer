@@ -1,0 +1,45 @@
+diff --git a/dlls/winex11.drv/x11drv.h b/dlls/winex11.drv/x11drv.h
+--- a/dlls/winex11.drv/x11drv.h
++++ b/dlls/winex11.drv/x11drv.h
+@@ -549,6 +549,7 @@
+     XATOM__NET_WM_WINDOW_OPACITY,
+     XATOM__NET_WM_WINDOW_TYPE,
+     XATOM__NET_WM_WINDOW_TYPE_DIALOG,
++    XATOM__NET_WM_WINDOW_TYPE_DOCK,
+     XATOM__NET_WM_WINDOW_TYPE_NORMAL,
+     XATOM__NET_WM_WINDOW_TYPE_UTILITY,
+     XATOM__NET_WORKAREA,
+diff --git a/dlls/winex11.drv/x11drv_main.c b/dlls/winex11.drv/x11drv_main.c
+--- a/dlls/winex11.drv/x11drv_main.c
++++ b/dlls/winex11.drv/x11drv_main.c
+@@ -164,6 +164,7 @@
+     "_NET_WM_WINDOW_OPACITY",
+     "_NET_WM_WINDOW_TYPE",
+     "_NET_WM_WINDOW_TYPE_DIALOG",
++    "_NET_WM_WINDOW_TYPE_DOCK",
+     "_NET_WM_WINDOW_TYPE_NORMAL",
+     "_NET_WM_WINDOW_TYPE_UTILITY",
+     "_NET_WORKAREA",
+diff --git a/dlls/winex11.drv/window.c b/dlls/winex11.drv/window.c
+--- a/dlls/winex11.drv/window.c
++++ b/dlls/winex11.drv/window.c
+@@ -1215,7 +1215,9 @@
+      * only normal windows, and doesn't handle correctly TRANSIENT_FOR hint for
+      * dialogs owned by fullscreen windows.
+      */
+-    if (((style & WS_POPUP) || (ex_style & WS_EX_DLGMODALFRAME)) && owner)
++    if (is_line_shadow_window( data->hwnd, style, ex_style ))
++        window_set_net_wm_window_type( data, XATOM__NET_WM_WINDOW_TYPE_DOCK );
++    else if (((style & WS_POPUP) || (ex_style & WS_EX_DLGMODALFRAME)) && owner)
+         window_set_net_wm_window_type( data, XATOM__NET_WM_WINDOW_TYPE_DIALOG );
+     else
+         window_set_net_wm_window_type( data, XATOM__NET_WM_WINDOW_TYPE_NORMAL );
+@@ -1708,6 +1710,8 @@
+          */
+         !(new_state & (1 << NET_WM_STATE_FULLSCREEN)))
+         new_state |= (1 << NET_WM_STATE_ABOVE);
++    if (is_line_shadow_window( data->hwnd, style, ex_style ))
++        new_state |= (1 << NET_WM_STATE_BELOW);
+     if (!data->add_taskbar)
+     {
+         if (data->skip_taskbar || (ex_style & WS_EX_NOACTIVATE)

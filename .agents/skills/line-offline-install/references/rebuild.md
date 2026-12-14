@@ -38,7 +38,7 @@ Debian base ใช้ manifest `sha256:ab3b3c8c5159eebfca4376430132d53c4d425f869
 
 ## 2. แพตช์และบิลด์ Wine ในรอบสร้าง `.run`
 
-เตรียม Soda ฐานและ checkout Valve Wine ในขั้นที่มีเครือข่าย จากนั้นรันคำสั่งนี้ สคริปต์ตรวจ SHA-256 ของ Soda และ revision ของ Wine แล้วใช้แพตช์ `0001`–`0005` สร้าง DLL กับ `winex11.so` สำหรับ x86_64 Unix และประกอบ runner ในไดเรกทอรีชั่วคราว ผลลัพธ์คือ `offline/phase2/soda-11.0-10-line.runtime.tar.gz` พร้อม checksum สำหรับบิลด์รอบนี้ [revision และเหตุผลของแพตช์](../../../../patches/README.md)
+เตรียม Soda ฐานและ checkout Valve Wine ในขั้นที่มีเครือข่าย จากนั้นรันคำสั่งนี้ สคริปต์ตรวจ SHA-256 ของ Soda และ revision ของ Wine แล้วใช้แพตช์ `0001`–`0007` สร้าง DLL กับ `winex11.so` สำหรับ x86_64 Unix และประกอบ runner ในไดเรกทอรีชั่วคราว ผลลัพธ์คือ `offline/phase2/soda-11.0-10-line.runtime.tar.gz` พร้อม checksum สำหรับบิลด์รอบนี้ [revision และเหตุผลของแพตช์](../../../../patches/README.md)
 
 ```bash
 bash offline/phase2/build-runtime.sh /path/to/soda-11.0-10-x86_64.tar.xz
@@ -93,6 +93,8 @@ bash offline/phase5/verify.sh offline/phase6
 ทดสอบเล่น MP4 โดยลากไฟล์เข้า `LineMediaPlayer.exe standalone=1` บน X11 หรือ XWayland ให้ Qt ใช้ Direct3D 11 ตามค่าเริ่มต้น หากรันใน Docker ให้เชื่อม socket PulseAudio หรือ PipeWire-Pulse ของโฮสต์และกำหนด `PULSE_SERVER` ไปที่ socket ใน container เพื่อทดสอบเสียงกับเดสก์ท็อปจริง
 
 ทดสอบแพตช์ `0005` บน GNOME ที่ใช้ Mutter และ XWayland แยกจาก Xvfb เปิด LINE ด้วย `.run` ที่เพิ่งสร้าง แล้วใช้หน้าต่างอื่นบังและเปิด LINE กลับมาด้านหน้า เงาต้องหายเมื่อถูกบังและกลับมาพร้อมหน้าต่าง LINE [ผลทดสอบเงา](../../../../patches/0005-mutter-xwayland-validation.txt)
+
+ทดสอบแพตช์ `0006`–`0007` บน GNOME XWayland แบบหลายจอ: เปิดพื้นขาว เรียก LINE กลับจาก tray แล้วลากหน้าต่างทั้งในจอและพ้นขอบ เงาต้องตามหน้าต่างและไม่ลอยทับหน้าต่างที่นำมาบัง ทดสอบย้าย LINE และสลับ workspace ด้วย ผู้ใช้ยืนยันว่าผ่านกับ runner ทดลองและ prefix เดิมบนเครื่องทดสอบ แต่โปรแกรมจำลอง Xlib แสดงความเสี่ยงที่เงาจะอยู่ทุก workspace ในบางกรณี [ผลทดลองลาก](../../../../patches/0006-mutter-xwayland-validation.txt)
 
 ### จุดตรวจเมื่อเจออาการที่เคยพบ
 

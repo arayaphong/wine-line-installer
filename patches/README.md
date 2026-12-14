@@ -13,6 +13,8 @@ The binary base for the LINE runner is Bottles **Soda `soda-11.0-10`** for Linux
 | [0003](0003-secur32-endpoint-bindings-cng-hash.patch) | The online bootstrapper hit WinHTTP error `12029` when the TLS certificate used an ECDSA SHA-384 signature. The patch maps the CNG hash name for endpoint bindings. | The bootstrapper can load its installer metadata over TLS when testing the online route. |
 | [0004](0004-dwrite-legacy-qt-color-glyph-run.patch) | Qt 6.6.3 requested a color glyph run before `MoveNext`. Wine reported `E_NOT_VALID_STATE`. The patch provides an opt-in for that call order. | `🔮🔥🙏` appear in color in the LINE email field with `fontengine=native`, `PrimeColorGlyphRun=1` and Segoe UI Emoji. |
 | [0005](0005-winex11-line-shadow-stacking.patch) | Wine handed LINE's shadow windows to XWayland as unmanaged windows, so they stayed visible over other GNOME windows. | On Mutter XWayland, the shadows follow their owner and disappear behind a covering app. |
+| [0006](0006-winex11-virtual-screen-window-state.patch) | Wine initialized a new X11 window's tracked position in root coordinates but later compared it with virtual-screen coordinates. With a nonzero virtual-screen origin, a no-op configure could remain pending and block subsequent moves. | Restore LINE from the tray on a multi-monitor desktop, drag it, and check that all shadows move and remain behind a covering window. |
+| [0007](0007-winex11-line-shadow-screen-edge.patch) | Mutter constrains managed dialog shadows to the screen edge. Matching LINE shadows use `DOCK` and `BELOW` so they can follow their owner beyond the edge. | Drag LINE beyond the screen edges, cover it, and move it between workspaces; check its shadows. |
 
 The research notes record the observed errors and the tests that led to these changes. [Wine installer investigations](../analysis/NOTES.md#fixing-wine-runs-819--installer-succeeds) · [Qt color emoji investigation](../analysis/NOTES.md#wine-compatibility-patch-for-qt-color-emoji-2026-11-26)
 
@@ -20,9 +22,14 @@ For manual application, run the following from a clean Valve Wine checkout with 
 
 ```bash
 line_repo=/path/to/wine-line-installer
-test "$(git rev-parse HEAD)" = 0509a0b64a4852741364c95bcdc67ae8f74ef11d &&
-  git apply --check "$line_repo"/patches/000[1-5]-*.patch &&
-  git apply "$line_repo"/patches/000[1-5]-*.patch
+(
+  set -e
+  test "$(git rev-parse HEAD)" = 0509a0b64a4852741364c95bcdc67ae8f74ef11d
+  for patch in "$line_repo"/patches/000[1-7]-*.patch; do
+    git apply --check "$patch"
+    git apply "$patch"
+  done
+)
 ```
 
 ## Assemble `soda-11.0-10-line`
@@ -50,3 +57,10 @@ The build writes `offline/phase2/soda-11.0-10-line.runtime.tar.gz` and its match
 [Patch 0005](0005-winex11-line-shadow-stacking.patch) lets Mutter stack LINE's eight shadow windows with their owner on XWayland. Wine still reports the original Win32 styles to LINE. The X11 driver declares the shadow windows as managed and leaves their stacking to Mutter without publishing `_NET_WM_STATE_ABOVE` for them. It matches windows with the `WS_POPUP` style and `WS_EX_TOOLWINDOW` extended style whose class names take the form `shadow_side_<digits>_[0-3]` or `shadow_corner_<digits>_[0-3]`. The dedicated runner uses those classes to recognize LINE's main window shadows and media resize borders regardless of executable name.
 
 The clean Debian installer test checks the packaged driver's digest and linkage. The Mutter XWayland test checks stacking separately because bare Xvfb has no window manager. [Offline test](../offline/phase6/clean-debian-validation.log) · [Mutter test results](0005-mutter-xwayland-validation.txt)
+
+Patches 0006 and 0007 were tested with separate runners and the existing
+LINE-repro prefix on a two-monitor GNOME XWayland desktop. The user reported
+that the patch 0007 experimental runner fixed the edge and workspace cases.
+A separate Xlib control showed that `DOCK` shadows can become visible on all
+workspaces, so other Mutter configurations still need verification.
+[Drag and stacking results](0006-mutter-xwayland-validation.txt)

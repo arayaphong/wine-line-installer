@@ -67,7 +67,7 @@ every program file from the official installer against its manifest.
    [build-runtime.sh](phase2/build-runtime.sh) using the verified Soda archive.
    Adapt its workspace handling as necessary so it does not modify an
    existing user Wine checkout. It must check the pinned Valve revision and
-   apply [patches 0001–0005](../patches/README.md), build the required Wine
+   apply [patches 0001–0007](../patches/README.md), build the required Wine
    DLLs and X11 driver, and assemble a separate runner with the required Soda
    DLL export stubs. Preserve the upstream runner and check the driver's
    Debian 13 glibc compatibility.

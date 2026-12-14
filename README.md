@@ -31,7 +31,7 @@ use a copy you are authorized to use and redistribute. [Microsoft font informati
 | Bundled launcher and updater | `LineLauncher.exe` x86, `1.0.0.23` and `LineUpdater.exe` x86, `1.0.1.93` |
 | Connector | `LineConnector.exe` x64, `1.0.0.1` and `LINE.msix` package identity `26.6.0.0` |
 | Wine engine and base runner | `wine-11.0` with Bottles Soda `soda-11.0-10` |
-| Wine runtime generated during the build | `soda-11.0-10-line.runtime.tar.gz` with project patches `0001` through `0005` |
+| Wine runtime generated during the build | `soda-11.0-10-line.runtime.tar.gz` with project patches `0001` through `0007` |
 | Valve Wine source | Commit `0509a0b64a4852741364c95bcdc67ae8f74ef11d` |
 
 The bootstrapper resolves the desktop installer at download time. Its SHA-256 is `5dbceadb14d130b76f8d16c3519f0e41ac0cbb5b4c6bdae302a850a7cf0a2462`. The private backup preserves the installed LINE program files by hash. [LINE payload manifest](offline/phase3/payload-files.sha256)
@@ -72,7 +72,7 @@ The runner replaces eight PE DLL files and the x86_64 Unix X11 driver. Use the p
 | `ntdll.dll` | `6.1.7601.24059` | — | Added stub exports to Soda's DLL. Patch `0002` records the source-level `SbSelectProcedure` change |
 | `secur32.dll` | **SHA-256** | **SHA-256** | Rebuilt with patch `0003` for TLS endpoint bindings |
 | `user32.dll` | `5.1.2600.2180` | — | Added stub exports to Soda's DLL |
-| `winex11.so` | — | **SHA-256** | Rebuilt with patch `0005` for window shadow stacking on Mutter XWayland |
+| `winex11.so` | — | **SHA-256** | Rebuilt with patches `0005`–`0007` for window shadow stacking and positioning on Mutter XWayland |
 | `wintrust.dll` | `6.1.7601.23769` | `6.1.7601.23769` | Rebuilt with patch `0001` for Windows catalog support |
 
 ### DLLs bundled by LINE

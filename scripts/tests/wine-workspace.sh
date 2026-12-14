@@ -54,3 +54,32 @@ check_runner "$work/project/wine-src" "$work/default runners" default
 check_runner "$work/isolated workspace" "$work/isolated runners" custom
 test "$(cat "$work/project/wine-src/out/x86_64-unix/winex11.so")" = default
 echo 'Default and isolated Wine workspaces passed.'
+
+cp "$project/scripts/build_wine_x11_driver.sh" "$work/project/scripts/"
+mkdir -p "$work/incomplete/valve-wine" "$work/base"
+cat > "$work/bin/git" <<'STUB'
+#!/usr/bin/env bash
+[[ ${6:-} == */0005-winex11-line-shadow-stacking.patch ]]
+STUB
+chmod +x "$work/bin/git"
+if LINE_WINE_WORKSPACE="$work/incomplete" \
+    bash "$work/project/scripts/build_wine_x11_driver.sh" "$work/base" "$work/x11-build" \
+    > "$work/driver-check.log" 2>&1; then
+  echo 'X11 driver build accepted a source tree without patch 0006.' >&2
+  exit 1
+fi
+grep -q 'Apply the pinned Wine patches with scripts/build_wine_dlls.sh first.' "$work/driver-check.log"
+echo 'X11 driver build rejects a source tree without patch 0006.'
+
+cat > "$work/bin/git" <<'STUB'
+#!/usr/bin/env bash
+[[ ${6:-} != */0007-winex11-line-shadow-screen-edge.patch ]]
+STUB
+if LINE_WINE_WORKSPACE="$work/incomplete" \
+    bash "$work/project/scripts/build_wine_x11_driver.sh" "$work/base" "$work/x11-build-0007" \
+    > "$work/driver-check-0007.log" 2>&1; then
+  echo 'X11 driver build accepted a source tree without patch 0007.' >&2
+  exit 1
+fi
+grep -q 'Apply the pinned Wine patches with scripts/build_wine_dlls.sh first.' "$work/driver-check-0007.log"
+echo 'X11 driver build rejects a source tree without patch 0007.'

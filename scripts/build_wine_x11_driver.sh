@@ -16,10 +16,14 @@ base=$(cd -- "$1" && pwd)/lib/wine/x86_64-unix
 mkdir -- "$2"
 cd -- "$2"
 
-if ! git -C "$source" apply --reverse --check "$project/patches/0005-winex11-line-shadow-stacking.patch"; then
-  echo 'Apply the pinned Wine patches with scripts/build_wine_dlls.sh first.' >&2
-  exit 1
-fi
+for patch in "$project/patches/0005-winex11-line-shadow-stacking.patch" \
+             "$project/patches/0006-winex11-virtual-screen-window-state.patch" \
+             "$project/patches/0007-winex11-line-shadow-screen-edge.patch"; do
+  if ! git -C "$source" apply --reverse --check "$patch"; then
+    echo 'Apply the pinned Wine patches with scripts/build_wine_dlls.sh first.' >&2
+    exit 1
+  fi
+done
 # Keep the temporary directory out of the driver's debug records.
 if ! CFLAGS="${CFLAGS:--g -O2} -fdebug-prefix-map=$PWD=/build/wine-x11" \
     "$source/configure" --enable-archs=x86_64 --disable-tests --with-x --with-opengl \

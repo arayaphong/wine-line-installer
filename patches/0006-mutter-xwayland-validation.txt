@@ -1,0 +1,113 @@
+Date: 2026-12-14 (Asia/Bangkok)
+Host: CachyOS, GNOME Shell 51.2, Mutter XWayland
+Displays: eDP-1 1920x1200+0+1080, HDMI-1 1920x1080+0+0
+LINE: 26.6.0.4004, existing LINE-repro Bottle and prefix
+Wine source: ValveSoftware/wine 0509a0b64a4852741364c95bcdc67ae8f74ef11d
+
+The original project driver reproduced a stationary shadow after restoring
+LINE from the tray and dragging its main window on eDP-1 over a white page.
+The top shadow had pending configure serial 77579. Its current tracked
+position was (405,1298) in X root coordinates while the pending position
+was (405,218) in virtual-screen coordinates. The desired top had moved to
+342, but no new configure was sent while that serial was pending.
+
+An isolated source copy with patches 0005 and 0006 built an x86_64 Unix
+winex11.so against the pinned Soda ntdll.so and win32u.so. The driver
+requires GLIBC_2.38 and has SHA-256:
+bc4c5537193a2fdcce46e3767ecfb9acf08446731d96d9de3a0859a2f03fb4b9
+It was placed in a separate runner; the existing runner and the Bottle's
+saved runner selection were unchanged. The LINE process mapped that driver.
+
+On the same desktop, LINE was hidden to the tray and restored over a white
+page. Dragging it up and, after another hide and restore, down by 91
+screenshot pixels left no visible shadow at the old position. The X11
+trace showed move requests and configure notifications for all eight
+shadow windows; the representative top edge had no initial redundant
+configure and its subsequent moves were acknowledged. Bringing the white
+page in front covered LINE and its shadows; restoring LINE brought the
+window and shadow back.
+
+Edge follow-up on the same host and runner: dragging LINE partly beyond
+the lower-right screen edge left visible shadow segments behind. The X11
+root was 1920x2280. The main window was at (948,1925), size 1030x780.
+The top shadow was at (890,1914), size 1030x11, ending at x=1920 instead
+of starting at x=948. The left shadow was at (937,1500), size 11x780,
+ending at y=2280 instead of starting at y=1925. Patch 0006 therefore
+does not fix this edge case.
+
+A debugger snapshot of the affected shadow windows showed managed=1 and
+no outstanding configure or state serials. At the left edge, Wine's
+pending top-shadow rectangle had virtual x=-32, but the configure event
+delivered x=0. Thus the requested and returned positions differed; this
+is distinct from the pending-serial stall addressed by patch 0006.
+
+An independent Xlib control used an isolated headless Mutter 51.2
+Wayland compositor, XWayland and a single 1920x1200 virtual monitor.
+It created transient, fixed-size dialog windows with input disabled,
+then requested moves across the monitor edges. Results in root coordinates:
+
+  window      size      requested    actual
+  unmanaged   1030x11   -32,200      -32,200
+  managed     1030x11   -32,200        0,200
+  unmanaged   1030x11   948,200      948,200
+  managed     1030x11   948,200      890,200
+  unmanaged   11x780    200,845      200,845
+  managed     11x780    200,845      200,420
+
+These controls reproduce the edge-aligned positions independently of
+Wine and LINE, and show that the constraint occurs for managed but not
+override-redirect windows in this Mutter/XWayland environment. Patch
+0005 intentionally makes LINE's shadows managed for correct stacking;
+that choice exposes them to this positioning constraint. The headless
+control uses one monitor and is not a full reproduction of the desktop
+configuration.
+
+Edge-fix experiment and follow-up, 2026-12-14
+
+An experimental driver made matching managed shadows use X11 window type
+DOCK and _NET_WM_STATE_BELOW. A separate account-free LINE installation
+using that driver ran on a headless Mutter 51.2 XWayland display. A virtual
+pointer dragged the real LINE sign-in window partly past the lower-right
+corner and the left edge. At both positions, the X11 rectangles of all
+eight shadows matched their expected offsets from the LINE window. Mapped
+shadows were below a separately raised covering window in the X11 stacking
+list. This was not a logged-in session or a clean Debian installer test.
+
+Initially the candidate was withheld because a separate two-workspace Xlib
+test showed a regression. With a DIALOG transient, moving its owner from
+workspace 0 to workspace 1 moved the transient to workspace 1. With a
+DOCK/BELOW transient, moving the owner instead changed the transient's
+_NET_WM_DESKTOP to 0xffffffff, meaning all workspaces. When the transient
+was initially mapped before its owner was assigned, it was already on
+all workspaces and stayed there after the owner assignment. An explicit
+request to move the dock transient to workspace 1 did not correct it.
+Remapping it did, but cannot by itself guarantee correct behavior through
+later owner/workspace changes.
+
+The user subsequently tested LINE itself with the experimental DOCK/BELOW
+driver and the existing LINE-repro prefix on the desktop described above.
+They reported that dragging beyond the screen edge and switching and moving
+LINE between workspaces showed no issue. Based on that result, patch 0007
+adds this approach to the installer build. The Xlib result remains a warning
+for other conditions or Mutter versions, not an observed LINE regression.
+
+Scope: one host desktop and an existing logged-in prefix, not a clean
+Debian session. A new offline installer and cross-display dragging were not
+tested in that desktop session. The original and experimental trace files
+remain private and local.
+
+Installer validation, 2026-12-14
+
+A new runtime was built from the pinned Soda archive and Wine patches
+0001 through 0007, then packaged into a fresh installer:
+
+  installer SHA-256: 8e5b7d61081ecf6bd604c2a2c96ed573b36565538eeca9784e924e9b8196205c
+  runtime SHA-256:   ee5955d828da3faa24dbba80baf57ad3bf439b5a7caf6a750afd5f9bad5b2e01
+  winex11.so SHA-256: e6de76eb54064c68656bc61904a5809e11141098a11cb9d2e072adfacf36658d
+
+The bundled driver matched the Wine build output. phase5/verify.sh passed
+in a clean offline Debian 13.8 Slim container: installation, driver
+relocations, player startup, prefix reuse and migration, Thai and
+fullwidth text, and all three colored emoji. This Xvfb test does not
+verify Mutter's shadow positioning or workspace behavior. The user-tested
+experimental driver was a separate build, not this installer's binary.
